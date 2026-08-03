@@ -18,7 +18,7 @@ on:
         type: string
         default: latest
       dry_run:
-        description: "Pack/manifest check only. Does NOT test OIDC auth or contact the registry."
+        description: "Pack/manifest check. Does NOT test OIDC auth, and fails if the version is already published."
         type: boolean
         default: false
 
@@ -106,7 +106,7 @@ jobs:
           args="--tag ${DIST_TAG} --provenance"
           if [ "${DRY_RUN}" = "true" ]; then
             args="${args} --dry-run"
-            echo "::warning::--dry-run only packs the tarball; it does NOT validate OIDC or trusted publisher config."
+            echo "::warning::--dry-run does NOT validate OIDC or trusted publisher config, and it still queries the registry — it exits 1 if this version is already published."
           fi
 
           case "${MODE}" in
