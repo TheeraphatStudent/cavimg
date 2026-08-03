@@ -51,5 +51,11 @@ jobs:
       - name: Pack and inspect manifest
         working-directory: packages/cavimg
         run: |
-          echo "::notice::--dry-run packs the tarball only. It does NOT contact the registry, validate OIDC, or publish."
-          npm publish --dry-run --tag latest
+          npm pack --dry-run
+
+          version="$(node -p "require('./package.json').version")"
+          if npm view "cavimg@${version}" version >/dev/null 2>&1; then
+            echo "::notice::cavimg@${version} is already on npmjs. Bump packages/cavimg/package.json or merging to main cuts no release."
+          else
+            echo "::notice::cavimg@${version} is not on npmjs yet — merging to main will tag and release it."
+          fi
