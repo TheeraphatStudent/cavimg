@@ -1,0 +1,83 @@
+name: release-tag
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify merged main
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.ref == 'dev'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/ci.yaml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+  tag:
+    name: tag release
+    needs: verify
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Create tag from package version
+        env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          version="$(node -p "require('./packages/cavimg/package.json').version")"
+          tag="v${version}"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::notice::Tag ${tag} already exists — no release cut."
+            {
+              echo "### No release cut"
+              echo ""
+              echo "\`packages/cavimg/package.json\` is still at **${version}** and \`${tag}\` already exists."
+              echo "Bump the version in a PR to \`dev\` to cut the next release."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "${tag}" -m "cavimg ${version} (PR #${PR_NUMBER})" "${MERGE_SHA}"
+          git push origin "refs/tags/${tag}"
+
+          echo "::notice::Created tag ${tag} at ${MERGE_SHA}"
+          {
+            echo "### Tagged ${tag}"
+            echo ""
+            echo "Commit: \`${MERGE_SHA}\`"
+            echo ""
+            echo "**Publishing is not automatic.** Tags pushed by \`GITHUB_TOKEN\` do not trigger"
+            echo "other workflows, so \`cavimg-package.yaml\` did not fire."
+            echo ""
+            echo "To release: Actions → **cavimg-package** → Run workflow → \`mode: stage\`."
+          } >> "$GITHUB_STEP_SUMMARY"
