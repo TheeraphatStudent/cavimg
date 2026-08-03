@@ -23,3 +23,5 @@ e2e/**/fixtures/large/**
 
 # pnpm store
 .pnpm-store
+
+graphify-out
