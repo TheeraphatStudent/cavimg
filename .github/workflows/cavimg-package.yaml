@@ -1,0 +1,127 @@
+name: cavimg-package
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "stage = submit for 2FA approval (safe, also validates OIDC) | publish = go live immediately"
+        type: choice
+        options:
+          - stage
+          - publish
+        default: stage
+      dist_tag:
+        description: "npm dist-tag to publish under"
+        type: string
+        default: latest
+      dry_run:
+        description: "Pack/manifest check only. Does NOT test OIDC auth or contact the registry."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cavimg-package-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PACKAGE_DIR: packages/cavimg
+  MODE: ${{ inputs.mode }}
+  DIST_TAG: ${{ inputs.dist_tag }}
+  DRY_RUN: ${{ inputs.dry_run }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    environment: cavimg-package-env
+
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          pkg_version="$(node -p "require('./${PACKAGE_DIR}/package.json').version")"
+          echo "tag=${tag_version} package.json=${pkg_version}"
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match ${PACKAGE_DIR} version ${pkg_version}"
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.27.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Install npm CLI with staged-publishing support
+        run: npm install -g npm@^11.15.0
+
+      - name: Assert npm >= 11.15.0
+        run: |
+          NPM_V="$(npm --version)"
+          echo "npm ${NPM_V}"
+          NPM_V="$NPM_V" node -e '
+            const [maj, min] = process.env.NPM_V.split(".").map(Number);
+            if (maj < 11 || (maj === 11 && min < 15)) {
+              console.error(`npm ${process.env.NPM_V} too old; staged publishing needs >= 11.15.0`);
+              process.exit(1);
+            }
+          '
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter cavimg...
+
+      - name: Typecheck
+        run: pnpm --filter cavimg typecheck
+
+      - name: Test
+        run: pnpm --filter cavimg test
+
+      - name: Build
+        run: pnpm --filter cavimg build
+
+      - name: Publish to npm
+        working-directory: ${{ env.PACKAGE_DIR }}
+        run: |
+          MODE="${MODE:-publish}"
+          DIST_TAG="${DIST_TAG:-latest}"
+          DRY_RUN="${DRY_RUN:-false}"
+
+          args="--tag ${DIST_TAG} --provenance"
+          if [ "${DRY_RUN}" = "true" ]; then
+            args="${args} --dry-run"
+            echo "::warning::--dry-run only packs the tarball; it does NOT validate OIDC or trusted publisher config."
+          fi
+
+          case "${MODE}" in
+            stage)
+              echo "Staging ${DIST_TAG} for approval"
+              npm stage publish ${args}
+              echo "--- staged versions (approve with: npm stage approve <stage-id>) ---"
+              npm stage list cavimg || true
+              ;;
+            publish)
+              echo "Publishing ${DIST_TAG} live"
+              npm publish ${args}
+              ;;
+            *)
+              echo "::error::Unknown MODE '${MODE}' (expected stage|publish)"
+              exit 1
+              ;;
+          esac
