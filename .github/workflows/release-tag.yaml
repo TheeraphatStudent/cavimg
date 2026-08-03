@@ -17,7 +17,10 @@ concurrency:
 jobs:
   verify:
     name: verify merged main
-    if: github.event.pull_request.merged == true && github.event.pull_request.head.ref == 'dev'
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.ref == 'dev'
+      && github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/ci.yaml
     permissions:
       contents: read
