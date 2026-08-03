@@ -88,3 +88,5 @@ pnpm monorepo. `pnpm --filter cavimg build` · `pnpm --filter cavimg test`. Exam
 apps in `examples/` and E2E in `e2e/` are dev-only. Regenerate the demo GIF with
 `pnpm --filter @cavimg/e2e run showcase`. E2E: see the plan in
 `docs/superpowers/plans/2026-07-23-cavimg-examples-e2e-docs.md`.
+
+Architecture: [fundamental project design and Mermaid diagrams](docs/project-architecture.md).
