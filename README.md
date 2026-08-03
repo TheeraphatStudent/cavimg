@@ -1,5 +1,9 @@
 # cavimg
 
+[![npm version](https://img.shields.io/npm/v/cavimg?logo=npm&color=cb3837)](https://www.npmjs.com/package/cavimg)
+[![npm downloads](https://img.shields.io/npm/dm/cavimg)](https://www.npmjs.com/package/cavimg)
+[![license](https://img.shields.io/npm/l/cavimg)](https://www.npmjs.com/package/cavimg)
+
 Render an image to a `<canvas>` so it is harder to **casually** copy: no `<img>` to
 right-click-save, no drag-to-desktop, and the URL is kept out of the DOM inspector.
 Framework-agnostic Web Component (`<cav-img>`). **Casual deterrence only** — see
