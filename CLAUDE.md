@@ -19,3 +19,7 @@ Because there is no implementation, there is no architecture to preserve yet. Wh
 ## Design intent (from metadata, not yet implemented)
 
 The `keywords` in `package.json` describe the intended behavior to build toward: `image-to-canvas`, `canvas`, `image-protection`, `copy-protection`, `anti-copy`, `prevent-download`, `disable-right-click`, `no-drag`, `undraggable`, `image-security`, `browser`. The core mechanism is drawing an image into a canvas element and suppressing the browser affordances (drag, context-menu save, direct URL access) that normally allow copying it.
+
+## Rules
+
+See detail on AGENTS.md
